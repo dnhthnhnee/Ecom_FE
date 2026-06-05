@@ -13,7 +13,7 @@ import {
   Menu,
 } from "lucide-react";
 import { toast } from "sonner";
-import { API_BASE_URL } from "@/utils/env";
+import { apiClient } from "@/utils/api-client";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -84,18 +84,10 @@ const Header = () => {
     setIsRevoking(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/revoke`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({
-          refresh_token: refreshToken,
-        }),
-      });
-
-      const data = await response.json();
+      const { data } = await apiClient.post<{ success: boolean; message?: string }>(
+        "/api/auth/revoke",
+        { refresh_token: refreshToken }
+      );
 
       if (data.success) {
         toast.success("Revoke Refresh Token thành công!");
@@ -108,8 +100,10 @@ const Header = () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
       console.log("Error revoke: ", error);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
       toast.error("Revoke Refresh Token thất bại", {
-        description: error.message || "Something went wrong.",
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+        description: error.response?.data?.message || error.message || "Something went wrong.",
       });
     } finally {
       setIsRevoking(false);

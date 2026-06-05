@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Clock } from "lucide-react"; // Thêm icon
 import { useEffect, useState } from "react";
 import { jwtDecode } from "jwt-decode";
-import { API_BASE_URL } from "@/utils/env";
+import { apiClient } from "@/utils/api-client";
 
 interface JwtPayload {
   sub?: string;
@@ -71,35 +71,30 @@ const UserInforPage = () => {
   }, [tokenClaims]);
 
   const handleGetData = async () => {
-    // Sử dụng id_token vì access_token là dạng opaque token (không giải mã được)
-    // Backend (Ecommerce_Backend) cũng đang dùng JwtStrategy nên cần nhận JWT
-    const token = localStorage.getItem("id_token");
+    const accessToken = localStorage.getItem("access_token");
+    const idToken = localStorage.getItem("id_token");
 
-    if (!token) {
+    if (!accessToken) {
       setLoading(false);
       return;
     }
 
-    // 1. GIẢI MÃ TOKEN
-    try {
-      const decoded = jwtDecode<JwtPayload>(token);
-      setTokenClaims(decoded);
-    } catch (error) {
-      console.error("Invalid Token format", error);
+    // Hiển thị claims từ id_token (JWT) để debug — không dùng cho API call
+    if (idToken) {
+      try {
+        const decoded = jwtDecode<JwtPayload>(idToken);
+        setTokenClaims(decoded);
+      } catch (error) {
+        console.error("Invalid id_token format", error);
+      }
     }
 
-    // 2. GỌI API
+    // GỌI API với access_token — apiClient tự thêm Authorization header
+    // và tự động refresh khi nhận 401
     try {
-      const response = await fetch(`${API_BASE_URL}/api/users/me`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          'ngrok-skip-browser-warning': 'true',
-        },
-      });
-
-      const data = await response.json();
+      const { data } = await apiClient.get<{ success: boolean; data: unknown }>(
+        "/api/users/me"
+      );
       if (data.success) {
         setUserInfo(data.data);
       }
